@@ -71,7 +71,13 @@ export function useFreight() {
     cargo: (id: string) => edit(current => changeCargo(current, id)),
     plan: (plan: FlightPlan) => edit(current => ({ ...current, plan })),
     suggest: () => edit(current => current.order
-      ? { ...current, plan: choosePlan(current.order, current.time, shipMass(current.cargoIds)) } : current),
+      ? {
+        ...current,
+        plan: choosePlan(current.order, current.time, shipMass(current.cargoIds), {
+          fuel: current.ship.fuel, cargoIds: current.cargoIds,
+        }),
+      }
+      : current),
     fuel: () => edit(refuel),
     reset: () => edit(() => initialSession),
     launch: () => {

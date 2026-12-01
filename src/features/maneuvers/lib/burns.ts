@@ -2,6 +2,7 @@ import type { ActiveOrder, Burn, FlightPlan } from '../../../shared/document';
 import { add, length, scale, sub } from '../../../shared/geometry';
 import { portState } from '../../orbits';
 
+/** 旧两次脉冲模型：转移点火 + 可选交会制动（双喷口引擎不可用时的兼容回退） */
 export function makeBurns(order: ActiveOrder, plan: FlightPlan, time: number): Burn[] {
   const launch = time + plan.wait;
   const approach = launch + plan.coast;
@@ -14,19 +15,3 @@ export function makeBurns(order: ActiveOrder, plan: FlightPlan, time: number): B
 }
 
 export const fuelFor = (burn: Burn, mass: number) => length(burn.delta) * mass * .29;
-
-export function choosePlan(order: ActiveOrder, time: number, mass: number): FlightPlan {
-  let best: FlightPlan = { wait: 0, coast: 24, correction: { x: 0, y: 0 }, guidedBrake: true };
-  let minimum = Infinity;
-  for (let wait = 0; wait <= 44; wait += 2) {
-    for (let coast = 18; coast <= 92; coast += 2) {
-      if (time + wait + coast > order.deadline) break;
-      const plan = { ...best, wait, coast };
-      const cost = makeBurns(order, plan, time).reduce((sum, burn) => sum + fuelFor(burn, mass), 0);
-      if (cost >= minimum) continue;
-      best = plan;
-      minimum = cost;
-    }
-  }
-  return best;
-}

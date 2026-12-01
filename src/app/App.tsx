@@ -4,7 +4,7 @@ import { CargoPanel } from '../features/cargo';
 import { FUEL_CAPACITY, PlanPanel } from '../features/maneuvers';
 import { OrbitPanel, port, portState } from '../features/orbits';
 import { OrdersPanel } from '../features/orders';
-import { ReplayPanel, sampleVoyage } from '../features/replay';
+import { NozzleTimelinePanel, ReplayPanel, sampleVoyage } from '../features/replay';
 import { useFreight } from './useFreight';
 
 export function App() {
@@ -12,6 +12,7 @@ export function App() {
   const { session, flight, cursor, forecast, mass } = game;
   const reviewing = cursor !== null && session.archive;
   const voyage = flight || (reviewing ? session.archive : null);
+  const replayVoyage = flight ?? session.archive;
   const time = flight ? game.clock : (cursor ?? session.time);
   const frame = voyage ? sampleVoyage(voyage, time) : {
     time, ...portState(session.ship.port, time), fuel: session.ship.fuel, mass,
@@ -40,9 +41,12 @@ export function App() {
         <OrdersPanel active={session.order} port={session.ship.port} locked={Boolean(flight)}
           last={session.archive?.result} onAccept={game.accept} onCancel={game.cancel} />
         <CargoPanel ids={session.cargoIds} order={session.order} locked={Boolean(flight)} onToggle={game.cargo} />
-        <ReplayPanel voyage={session.archive} cursor={cursor} playing={game.playing} locked={Boolean(flight)}
+        <ReplayPanel voyage={replayVoyage} cursor={cursor} playing={game.playing} locked={Boolean(flight)}
+          liveTime={flight ? time : null}
           onSeek={game.seek} onPlay={game.play} />
       </aside>
     </div>
+    {replayVoyage?.nozzleReports && <NozzleTimelinePanel voyage={replayVoyage} time={time}
+      locked={Boolean(flight)} onSeek={game.seek} />}
   </main>;
 }

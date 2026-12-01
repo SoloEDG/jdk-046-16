@@ -1,9 +1,10 @@
-import type { ActiveOrder, FlightEvent, FlightFrame, FlightPlan, FlightResult, Voyage } from '../../../shared/document';
+import type { ActiveOrder, FlightEvent, FlightFrame, FlightResult, FlightPlan, Voyage } from '../../../shared/document';
 import { add, scale } from '../../../shared/geometry';
 import { HULL_MASS, loadMass, shipMass } from '../../cargo';
 import { portState } from '../../orbits';
 import { settleDock } from '../../orders';
 import { fuelFor, makeBurns } from '../lib/burns';
+import { simulateDualNozzle } from '../lib/dualEngine';
 import { canDock } from '../lib/capture';
 import { ARRIVAL_TAIL, STEP } from './constants';
 
@@ -14,9 +15,22 @@ interface Input {
   cargoIds: readonly string[];
   time: number;
   fuel: number;
+  step?: number;
 }
 
-export function simulateVoyage({ id, order, plan, cargoIds, time, fuel }: Input): Voyage {
+/**
+ * 航程仿真入口：
+ * - plan.nozzles 非空 → 双喷口持续点火（热容量/降额/缺油、事件精修、步长无关结算）；
+ * - 否则回退旧的两次脉冲模型，保持既有行为与测试兼容。
+ */
+export function simulateVoyage(input: Input): Voyage {
+  if (input.plan.nozzles && input.plan.nozzles.length > 0) {
+    return simulateDualNozzle(input);
+  }
+  return simulateLegacyPulses(input);
+}
+
+function simulateLegacyPulses({ id, order, plan, cargoIds, time, fuel }: Input): Voyage {
   const burns = makeBurns(order, plan, time);
   const launch = burns[0].time;
   const limit = launch + plan.coast + ARRIVAL_TAIL;
